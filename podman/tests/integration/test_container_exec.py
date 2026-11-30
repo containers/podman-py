@@ -143,3 +143,19 @@ class ContainersExecIntegrationTests(base.IntegrationTest):
                 data += chunk
         finally:
             sock.close()
+
+    def test_container_exec_run_stream_tty(self):
+        """Test streaming TTY output from an exec session (#750)."""
+        container = self.client.containers.create(self.alpine_image, command=["top"], detach=True)
+        self.containers.append(container)
+        container.start()
+
+        command = [
+            '/bin/sh',
+            '-c',
+            'echo 0 ; sleep .1 ; echo 1 ; sleep .1 ; echo 2 ; sleep .1 ;',
+        ]
+        error_code, output = container.exec_run(command, tty=True, stream=True)
+
+        self.assertIsNone(error_code)
+        self.assertEqual(b"".join(output).replace(b"\r\n", b"\n"), b"0\n1\n2\n")

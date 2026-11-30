@@ -255,12 +255,14 @@ class Container(PodmanResource):
         start_resp.raise_for_status()
 
         if stream:
-            return None, api.stream_frames(start_resp, demux=demux)
+            return None, api.stream_frames(start_resp, demux=demux, tty=tty)
 
         # get and return exec information
         response = self.api.get(f"/exec/{exec_id}/json")
         response.raise_for_status()
         if demux:
+            if tty:
+                return response.json().get('ExitCode'), (start_resp.content, None)
             stdout_data, stderr_data = demux_output(start_resp.content)
             return response.json().get('ExitCode'), (stdout_data, stderr_data)
         return response.json().get('ExitCode'), start_resp.content
