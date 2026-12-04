@@ -60,6 +60,20 @@ pip install tox
 tox -e coverage
 ```
 
+### Linux CI merge gates
+
+[Packit](.packit.yaml) builds RPMs and runs the full Python test matrix on all
+active Fedora releases. Keep the RPM build and test results for Fedora Rawhide,
+CentOS Stream 10, and one stable Fedora release required in the
+[GitHub merge ruleset](https://github.com/containers/podman-py/rules/5311803).
+The remaining Fedora jobs still run and report their results on pull requests.
+
+When a new Fedora release goes stable, verify its RPM build and full-matrix test
+on a pull request. Then replace both required check names for the previous
+stable release in the GitHub ruleset before that release reaches end of life.
+Packit updates its Fedora targets automatically, while the ruleset uses the
+exact check names.
+
 #### Advanced testing
 
 Always prefer to run `tox` directly, even when you want to run a specific test or scenario.
