@@ -97,6 +97,9 @@ class SecretsManager(Manager):
         data: bytes,
         labels: Mapping[str, Any] | None = None,  # pylint: disable=unused-argument
         driver: str | None = None,
+        *,
+        ignore: bool = False,
+        replace: bool = False,
     ) -> Secret:
         """Create a Secret.
 
@@ -106,13 +109,24 @@ class SecretsManager(Manager):
             labels: Ignored.
             driver: Secret driver.
 
+        Keyword Args:
+            ignore: Return the existing secret if the name is already in use.
+                Requires Podman 5.6 or newer.
+            replace: Replace the secret if the name is already in use. Containers that
+                already use the secret keep its original value.
+
         Raises:
+            ValueError: when both ignore and replace are True.
             APIError: when service returns an error
         """
-        params = {
-            "name": name,
-            "driver": driver,
-        }
+        if ignore and replace:
+            raise ValueError("ignore and replace are mutually exclusive")
+
+        params: dict[str, str | bool | None] = {"name": name, "driver": driver}
+        if ignore:
+            params["ignore"] = True
+        if replace:
+            params["replace"] = True
         response = self.api.post("/secrets/create", params=params, data=data)
         response.raise_for_status()
 
