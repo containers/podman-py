@@ -92,9 +92,13 @@ class ContainersManager(RunMixin, CreateMixin, Manager):
         else:
             sparse = not compatible  # True for libpod, False for compat
 
+        filters = kwargs.get("filters", {})
+        if isinstance(filters, Mapping):
+            filters = dict(filters)
+
         params = {
             "all": kwargs.get("all"),
-            "filters": kwargs.get("filters", {}),
+            "filters": filters,
             "limit": kwargs.get("limit"),
         }
         if "before" in kwargs:
