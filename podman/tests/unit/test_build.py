@@ -7,6 +7,7 @@ import requests
 from collections.abc import Iterable
 from unittest.mock import patch
 
+import pytest
 import requests_mock
 
 from podman import PodmanClient, api, tests
@@ -65,7 +66,7 @@ class TestBuildCase(unittest.TestCase):
                 "?t=latest"
                 "&buildargs=%7B%22BUILD_DATE%22%3A+%22January+1%2C+1970%22%7D"
                 "&cpuperiod=10"
-                "&extrahosts=%7B%22database%22%3A+%22127.0.0.1%22%7D"
+                "&extrahosts=%5B%22database%3A127.0.0.1%22%5D"
                 "&labels=%7B%22Unittest%22%3A+%22true%22%7D"
                 "&manifest=example%3Av1.2.3"
                 "&secrets=%5B%22id%3Dexample%2Csrc%3Dpodman-build-secret123%22%5D"
@@ -339,6 +340,36 @@ class TestRenderParamsCase(unittest.TestCase):
         )
         self.assertNotIn("setenv", params)
         self.assertNotIn("unsetenv", params)
+
+    def test_extra_hosts_not_present_when_omitted(self):
+        """Verify extrahosts is not in params when extra_hosts kwarg is not provided."""
+        params = BuildMixin._render_params({"path": "/tmp/context_dir"})
+        self.assertNotIn("extrahosts", params)
+
+
+@pytest.mark.parametrize(
+    ("extra_hosts", "expected"),
+    [
+        pytest.param({"database": "127.0.0.1"}, ["database:127.0.0.1"], id="single-host"),
+        pytest.param(
+            {"database": "127.0.0.1", "cache": "10.0.0.2"},
+            ["database:127.0.0.1", "cache:10.0.0.2"],
+            id="multiple-hosts",
+        ),
+        pytest.param({"database": "2001:db8::1"}, ["database:2001:db8::1"], id="ipv6"),
+        pytest.param({}, [], id="empty-dict"),
+        pytest.param(
+            ["database:127.0.0.1", "cache:2001:db8::1"],
+            ["database:127.0.0.1", "cache:2001:db8::1"],
+            id="preformatted-list",
+        ),
+        pytest.param([], [], id="empty-list"),
+    ],
+)
+def test_extra_hosts_rendered_as_json_array(extra_hosts, expected):
+    """Verify extra_hosts is sent as a JSON array of "hostname:IP" strings."""
+    params = BuildMixin._render_params({"path": "/tmp/context_dir", "extra_hosts": extra_hosts})
+    assert json.loads(params["extrahosts"]) == expected
 
 
 if __name__ == '__main__':
