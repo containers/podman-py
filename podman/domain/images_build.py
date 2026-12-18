@@ -57,8 +57,9 @@ class BuildMixin:
             target (str) – Name of the build-stage to build in a multi-stage Dockerfile
             network_mode (str) – networking mode for the run commands during build
             squash (bool) – Squash the resulting images layers into a single layer.
-            extra_hosts (dict[str,str]) – Extra hosts to add to /etc/hosts in building
-                containers, as a mapping of hostname to IP address.
+            extra_hosts (dict[str,str] | list[str]) – Extra hosts to add to /etc/hosts in building
+                containers, as a mapping of hostname to IP address or a list of
+                "hostname:IP" strings.
             platform (str) – Platform in the format os[/arch[/variant]].
             isolation (str) – Isolation technology used during build. (ignored)
             use_config_proxy (bool) – (ignored)
@@ -225,7 +226,10 @@ class BuildMixin:
             params["memswap"] = kwargs["container_limits"].get("memswap")
 
         if "extra_hosts" in kwargs:
-            params["extrahosts"] = json.dumps(kwargs.get("extra_hosts"))
+            extra_hosts = kwargs.get("extra_hosts")
+            if isinstance(extra_hosts, dict):
+                extra_hosts = [f"{hostname}:{ip}" for hostname, ip in extra_hosts.items()]
+            params["extrahosts"] = json.dumps(extra_hosts)
         if "labels" in kwargs:
             params["labels"] = json.dumps(kwargs.get("labels"))
 
