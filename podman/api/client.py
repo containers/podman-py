@@ -429,9 +429,14 @@ class APIClient(requests.Session):
 
         scheme = "https" if kwargs.get("verify", None) else "http"
         # Build URL for operation from base_url
+        # For UNIX sockets the netloc is the quoted socket path, which is never a valid DNS host
+        # (labels are limited to 63 chars and IDNA encoding can fail on other paths too). The UDS
+        # adapter ignores the host and connects using the full path kept in base_url, so use a
+        # placeholder host in the request URL.
+        netloc = "localhost" if self.base_url.scheme == "http+unix" else self.base_url.netloc
         uri = urllib.parse.ParseResult(
             scheme,
-            self.base_url.netloc,
+            netloc,
             urllib.parse.urljoin(path_prefix, path),
             self.base_url.params,
             self.base_url.query,

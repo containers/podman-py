@@ -1,8 +1,12 @@
 """Unit tests for APIClient credential storage."""
 
+import socket
 import unittest
+import urllib.parse
+from unittest import mock
 
 from podman.api.client import APIClient
+from podman.api.uds import UDSSocket
 
 
 class TestAPIClientCredentials(unittest.TestCase):
@@ -98,6 +102,41 @@ class TestAPIClientCredentials(unittest.TestCase):
         # Verify the stored credentials weren't modified
         retrieved = self.client.get_registry_auth()
         self.assertEqual(retrieved["quay.io"]["password"], "pass")
+
+
+class TestAPIClientLongSocketPath(unittest.TestCase):
+    """Long UNIX socket paths must not break URL building or UDS connect (#197)."""
+
+    LONG = (
+        "/Users/someone.longname/.local/share/containers/podman/machine/"
+        "podman-machine-default/podman.sock"
+    )
+
+    def test_long_path_request_url_has_valid_host(self):
+        client = APIClient(base_url="unix://" + self.LONG)
+        self.assertGreater(len(client.base_url.netloc), 63)
+        with mock.patch.object(client, "request") as request:
+            client.get("/containers/json")
+        url = request.call_args[0][1]
+        host = urllib.parse.urlparse(url).netloc
+        self.assertEqual(host, "localhost")
+
+    def test_short_path_request_url_has_localhost_host(self):
+        client = APIClient(base_url="unix:///run/user/1000/podman/podman.sock")
+        self.assertLessEqual(len(client.base_url.netloc), 63)
+        with mock.patch.object(client, "request") as request:
+            client.get("/containers/json")
+        url = request.call_args[0][1]
+        self.assertEqual(urllib.parse.urlparse(url).netloc, "localhost")
+
+    @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "AF_UNIX not available on this platform")
+    def test_uds_connect_round_trips_long_path(self):
+        client = APIClient(base_url="unix://" + self.LONG)
+        sock = UDSSocket(client.base_url.geturl())
+        with mock.patch("socket.socket.connect") as connect:
+            sock.connect()
+        connect.assert_called_once_with(self.LONG)
+        sock.close()
 
 
 if __name__ == '__main__':
