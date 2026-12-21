@@ -13,6 +13,7 @@ from pathlib import Path
 import requests
 
 from podman import api
+from podman.api.auth_file import find_registry_auth
 from podman.api.parse_utils import parse_repository
 from podman.domain.images import Image
 from podman.domain.images_build import BuildMixin
@@ -74,7 +75,8 @@ def _resolve_auth_config(
     """Resolve authentication configuration for an image operation.
 
     This helper deduplicates the credential lookup logic used by pull and push.
-    It prioritizes explicitly provided credentials over stored credentials.
+    Precedence: explicit credentials, then credentials stored by login(), then
+    auth files (REGISTRY_AUTH_FILE or the default containers auth.json locations).
 
     Args:
         repository: Image repository reference
@@ -94,6 +96,9 @@ def _resolve_auth_config(
         stored_auth = api_client.get_registry_auth()
         if registry in stored_auth:
             return stored_auth[registry]
+
+        # Fall back to REGISTRY_AUTH_FILE / default containers auth files
+        return find_registry_auth(registry)
 
     # No credentials available
     return None
