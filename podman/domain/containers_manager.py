@@ -92,18 +92,19 @@ class ContainersManager(RunMixin, CreateMixin, Manager):
         else:
             sparse = not compatible  # True for libpod, False for compat
 
+        filters = kwargs.get("filters", {})
+        if isinstance(filters, Mapping) and ("before" in kwargs or "since" in kwargs):
+            filters = dict(filters)
+        if "before" in kwargs:
+            filters["before"] = kwargs.get("before")
+        if "since" in kwargs:
+            filters["since"] = kwargs.get("since")
+
         params = {
             "all": kwargs.get("all"),
-            "filters": kwargs.get("filters", {}),
+            "filters": api.prepare_filters(filters),
             "limit": kwargs.get("limit"),
         }
-        if "before" in kwargs:
-            params["filters"]["before"] = kwargs.get("before")
-        if "since" in kwargs:
-            params["filters"]["since"] = kwargs.get("since")
-
-        # filters formatted last because some kwargs may need to be mapped into filters
-        params["filters"] = api.prepare_filters(params["filters"])
 
         response = self.api.get("/containers/json", params=params, compatible=compatible)
         response.raise_for_status()

@@ -120,12 +120,14 @@ class ContainersManagerTestCase(unittest.TestCase):
             "+%22status%22%3A+%5B%22running%22%5D%7D",
             json=[FIRST_CONTAINER, SECOND_CONTAINER],
         )
+        filters = {"status": "running"}
         actual = self.client.containers.list(
             all=True,
-            filters={"status": "running"},
+            filters=filters,
             since="87e1325c82424e49a00abdd4de08009eb76c7de8d228426a9b8af9318ced5ecd",
             before="6dc84cc0a46747da94e4c1571efcc01a756b4017261440b4b8985d37203c3c03",
         )
+        self.assertEqual(filters, {"status": "running"})
         self.assertIsInstance(actual, list)
 
         self.assertEqual(
